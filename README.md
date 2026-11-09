@@ -1,0 +1,69 @@
+# cal-dashboard-client
+
+Python client for the cal_dashboard telemetry API (`/api/v1/telemetry`).
+It batches parameter updates, retries transient failures, stamps every value
+with the time it was recorded, and ships connectors that turn a calibration
+framework's state into deltas.
+
+```bash
+pip install cal-dashboard-client        # or, from the dashboard repo: pip install ./client
+```
+
+## Push values
+
+```python
+from cal_dashboard_client import Client
+
+with Client("https://dashboard.example.org", TOKEN, qpu_id="06b7e69b", experiment_id=tuid) as c:
+    c.send("t1", 4.2e-5, element_id="q0", confidence=0.9)     # 'T1', 't_1' and 'qoi.t1' are the same parameter
+    c.send("qoi.t2", 3.1e-5, element_id="q1")
+    c.send_dict({"q0": {"clock_freqs": {"f01": 5.02e9}}})      # nested dicts flatten to dotted names
+    summary = c.flush()                                        # also happens when the block exits
+print(summary.changed, summary.snapshots)
+```
+
+`TOKEN` is a write-capable personal access token (Settings › MCP access, issued
+by an administrator) or a dashboard login token of a user.  Values are queued
+and sent in batches (`batch_size`, `flush_interval`); `flush()` sends what is
+left and returns an `IngestSummary`.  Only changed values are stored by the
+server, so sending the whole parameter set after every routine is fine.
+
+Configuration can come from the environment: `Client.from_env()` reads
+`CAL_DASHBOARD_URL`, `CAL_DASHBOARD_TOKEN`, `CAL_DASHBOARD_QPU` and
+`CAL_DASHBOARD_EXPERIMENT`.
+
+## Read values
+
+```python
+c.latest(elements=["q0"], parameters=["t1", "t2"])
+c.latest(nested=True)["elements"]["q0"]["qoi"]["t1"]
+c.history("t1", elements=["q0"], bucket="1h", agg="last")
+c.parameters()
+```
+
+## Connectors
+
+A `Connector` knows how to take a snapshot of a framework's calibration state
+as `{(element, parameter): value}`; entering it as a context manager records a
+baseline and leaving it sends only what changed:
+
+```python
+from cal_dashboard_client.integrations.quantify import QuantifyConnector
+
+with QuantifyConnector(client, quantum_device, measurement_control=mc):
+    run_calibration()          # every parameter set is streamed; the rest is diffed at exit
+```
+
+* `QuantifyConnector` – quantify-scheduler `QuantumDevice`: reads element and
+  edge QCoDeS parameters from their caches, optionally hooks `set()` so every
+  update is streamed as it happens, and uses the MeasurementControl TUID as
+  `experiment_id`.
+* `QiboConnector` – qibolab `Platform`: diffs `platform.parameters` (0.2) or the
+  qubits' characterization (0.1) before and after a qibocal routine.
+* `QuamConnector` – QUAM machines: records attribute writes on components in a
+  dirty cache and flushes it when `machine.save()` is called.
+* `DictConnector` / your own subclass – anything that can produce a nested
+  dict: implement `snapshot()`.
+
+The adapters import their frameworks lazily and are tested against small
+fakes; treat them as reference implementations to adjust for your setup.

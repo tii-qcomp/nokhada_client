@@ -1,0 +1,163 @@
+"""The client: batched uploads plus the read endpoints."""
+
+from __future__ import annotations
+
+import atexit
+import os
+import threading
+import weakref
+from datetime import datetime
+from typing import Any, Callable, Iterable, Mapping, Optional
+
+from cal_dashboard_client._http import Http
+from cal_dashboard_client._version import __version__
+from cal_dashboard_client.batch import Batcher
+from cal_dashboard_client.models import IngestSummary, TelemetryPoint, iter_points, points_from_dict, utcnow
+
+TELEMETRY = "/api/v1/telemetry"
+
+
+def _iso(dt: Optional[datetime]) -> Optional[str]:
+    return dt.isoformat() if dt is not None else None
+
+
+def _csv(values: Optional[Iterable[str]]) -> Optional[str]:
+    if values is None:
+        return None
+    return ",".join(values) if not isinstance(values, str) else values
+
+
+class Client:
+    """
+    ``Client(base_url, token, qpu_id)``: queue values with ``send``/``send_dict``,
+    they are posted in batches; ``flush()`` sends the rest.  Use it as a context
+    manager so the last batch goes out when the block ends.
+
+    Every value is stamped with the time it was enqueued unless a ``time_tag`` is
+    given, so a batch that has to be re-sent lands at the same instant (the
+    server deduplicates on it).
+    """
+
+    def __init__(self, base_url: str, token: str, qpu_id: str, *, experiment_id: Optional[str] = None,
+                 batch_size: int = 500, flush_interval: float = 5.0, max_queue: int = 50_000,
+                 timeout: float = 10.0, max_retries: int = 6, verify=True,
+                 on_error: Optional[Callable[[Exception, list[TelemetryPoint]], None]] = None,
+                 start: bool = True, transport=None, sleep=None) -> None:
+        if not base_url or not token or not qpu_id:
+            raise ValueError("base_url, token and qpu_id are required")
+        http_kwargs: dict[str, Any] = {"timeout": timeout, "verify": verify, "max_retries": max_retries,
+                                       "user_agent": f"cal-dashboard-client/{__version__}", "transport": transport}
+        if sleep is not None:
+            http_kwargs["sleep"] = sleep
+        self.base_url = base_url.rstrip("/")
+        self.qpu_id = qpu_id
+        self._http = Http(self.base_url, token, **http_kwargs)
+        self._experiment_id = experiment_id
+        self._exp_lock = threading.Lock()
+        self._batcher = Batcher(self._post_batch, batch_size=batch_size, flush_interval=flush_interval,
+                                max_queue=max_queue, on_error=on_error)
+        self._closed = False
+        if start:
+            self._batcher.start()
+        ref = weakref.ref(self)
+        atexit.register(lambda: (lambda c: c and c._atexit())(ref()))
+
+    @classmethod
+    def from_env(cls, **kwargs) -> "Client":
+        """``CAL_DASHBOARD_URL``, ``CAL_DASHBOARD_TOKEN``, ``CAL_DASHBOARD_QPU`` and optional ``CAL_DASHBOARD_EXPERIMENT``."""
+        return cls(os.environ.get("CAL_DASHBOARD_URL", ""), os.environ.get("CAL_DASHBOARD_TOKEN", ""),
+                   os.environ.get("CAL_DASHBOARD_QPU", ""),
+                   experiment_id=kwargs.pop("experiment_id", os.environ.get("CAL_DASHBOARD_EXPERIMENT") or None),
+                   **kwargs)
+
+    # ── experiment ───────────────────────────────────────────────────────
+    @property
+    def experiment_id(self) -> Optional[str]:
+        return self._experiment_id
+
+    def set_experiment(self, experiment_id: Optional[str]) -> None:
+        """Applies to values enqueued from now on; earlier ones keep theirs."""
+        with self._exp_lock:
+            self._experiment_id = experiment_id
+
+    # ── writing ──────────────────────────────────────────────────────────
+    def send(self, parameter_name: str, value: Any, *, element_id: str = "", confidence: Optional[float] = None,
+             time_tag: Optional[datetime] = None, element_kind: Optional[str] = None) -> None:
+        self.send_many([TelemetryPoint(parameter_name, value, element_id, confidence, time_tag, element_kind)])
+
+    def send_many(self, points: Iterable[Any]) -> None:
+        with self._exp_lock:
+            exp = self._experiment_id
+        now = utcnow()
+        for p in iter_points(points):
+            if p.time_tag is None:
+                p = TelemetryPoint(p.parameter_name, p.value, p.element_id, p.confidence, now, p.element_kind)
+            self._batcher.add(p, exp)
+
+    def send_dict(self, data: Mapping[str, Any], *, element_id: Optional[str] = None,
+                  time_tag: Optional[datetime] = None) -> int:
+        """Nested mapping -> points (``{"q0": {"qoi": {"t1": ...}}}`` or, with *element_id*, one element's dict)."""
+        points = points_from_dict(data, element_id=element_id, time_tag=time_tag)
+        self.send_many(points)
+        return len(points)
+
+    def _post_batch(self, experiment_id: Optional[str], points: list[TelemetryPoint]) -> dict:
+        payload: dict[str, Any] = {"qpu_id": self.qpu_id, "points": [p.to_json() for p in points]}
+        if experiment_id:
+            payload["experiment_id"] = experiment_id
+        return self._http.post_json(f"{TELEMETRY}/", payload) or {}
+
+    def flush(self, timeout: Optional[float] = 30.0) -> IngestSummary:
+        """Send everything queued and return what the server did; raises on a fatal error (bad token, ...)."""
+        return self._batcher.flush(timeout)
+
+    @property
+    def pending(self) -> int:
+        return len(self._batcher)
+
+    # ── reading ──────────────────────────────────────────────────────────
+    def latest(self, *, elements: Optional[Iterable[str]] = None, parameters: Optional[Iterable[str]] = None,
+               as_of: Optional[datetime] = None, nested: bool = False) -> dict:
+        return self._http.get_json(f"{TELEMETRY}/{self.qpu_id}/latest", {
+            "element": _csv(elements), "parameter": _csv(parameters), "as_of": _iso(as_of),
+            "nested": "1" if nested else None})
+
+    def history(self, parameter: str, *, elements: Optional[Iterable[str]] = None, since: Optional[datetime] = None,
+                until: Optional[datetime] = None, limit: int = 1000, bucket: Optional[str] = None,
+                agg: str = "last", order: str = "asc") -> dict:
+        return self._http.get_json(f"{TELEMETRY}/{self.qpu_id}/history", {
+            "parameter": parameter, "element": _csv(elements), "since": _iso(since), "until": _iso(until),
+            "limit": limit, "bucket": bucket, "agg": agg if bucket else None, "order": order})
+
+    def parameters(self, *, all_qpus: bool = False) -> dict:
+        path = f"{TELEMETRY}/parameters" if all_qpus else f"{TELEMETRY}/{self.qpu_id}/parameters"
+        return self._http.get_json(path)
+
+    def ping(self) -> dict:
+        return self._http.get_json("/health")
+
+    # ── lifecycle ────────────────────────────────────────────────────────
+    def close(self, timeout: Optional[float] = 30.0) -> IngestSummary:
+        """Flush what is left, stop the flusher and close the connection pool."""
+        if self._closed:
+            return IngestSummary()
+        try:
+            summary = self._batcher.flush(timeout)
+        finally:
+            self._batcher.stop()
+            self._http.close()
+            self._closed = True
+        return summary
+
+    def _atexit(self) -> None:
+        if not self._closed and self.pending:
+            try:
+                self.close(timeout=2.0)
+            except Exception:                 # interpreter shutdown: best effort only
+                pass
+
+    def __enter__(self) -> "Client":
+        return self
+
+    def __exit__(self, exc_type, exc, tb) -> None:
+        self.close()

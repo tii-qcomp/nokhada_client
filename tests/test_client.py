@@ -1,0 +1,126 @@
+import math
+from datetime import datetime, timezone
+
+import httpx
+import pytest
+
+from cal_dashboard_client import AuthError, Client, InvalidPayload, NotFound, QueueFull, TelemetryPoint, Unavailable
+from cal_dashboard_client.models import clean_value, flatten, points_from_dict
+
+
+def test_send_batches_and_stamps_time(client, server):
+    client.send("t1", 4.2e-5, element_id="q0", confidence=0.9)
+    client.send("qoi.t2", 3e-5, element_id="q1")
+    client.send("cfg_sched_repetitions", 1000)                 # chip level
+    assert client.pending == 3
+    summary = client.flush()
+    posts = server.posts()
+    assert len(posts) == 2 and [len(p["points"]) for p in posts] == [2, 1]      # batch_size = 2
+    first = posts[0]["points"][0]
+    assert first["parameter_name"] == "t1" and first["element_id"] == "q0" and first["confidence"] == 0.9
+    assert first["time_tag"].endswith("+00:00")
+    assert "element_id" not in posts[1]["points"][0]
+    assert posts[0]["qpu_id"] == "abc" and "experiment_id" not in posts[0]
+    assert server.requests[0]["auth"].startswith("Bearer qpumcp_")
+    assert summary.batches == 2 and summary.points == 3 and summary.changed == 3 and summary.snapshots == [server.snapshot]
+    assert client.pending == 0
+
+
+def test_experiment_id_groups_batches(client, server):
+    client.set_experiment("exp-A")
+    client.send("t1", 1, element_id="q0")
+    client.set_experiment("exp-B")
+    client.send("t1", 2, element_id="q0")
+    client.flush()
+    assert [p.get("experiment_id") for p in server.posts()] == ["exp-A", "exp-B"]
+
+
+def test_send_dict_and_cleaning(client, server):
+    n = client.send_dict({"q0": {"qoi": {"t1": float("nan"), "t2": (1, 2)}}, "name": "chip"})
+    assert n == 3
+    client.flush()
+    pts = {(p.get("element_id", ""), p["parameter_name"]): p["value"] for post in server.posts() for p in post["points"]}
+    assert pts[("q0", "qoi.t1")] is None and pts[("q0", "qoi.t2")] == [1, 2] and pts[("", "name")] == "chip"
+    assert clean_value(float("inf")) is None and clean_value({"a": (1,)}) == {"a": [1]}
+    assert flatten({"a": {"b": {"c": 1}}, "d": 2}) == {"a.b.c": 1, "d": 2}
+    one = points_from_dict({"qoi": {"t1": 1}}, element_id="q3")
+    assert one == [TelemetryPoint("qoi.t1", 1, "q3")]
+
+
+def test_explicit_time_tag_is_kept(client, server):
+    t = datetime(2026, 6, 1, 12, tzinfo=timezone.utc)
+    client.send("t1", 1, element_id="q0", time_tag=t)
+    client.flush()
+    assert server.posts()[0]["points"][0]["time_tag"] == "2026-06-01T12:00:00+00:00"
+
+
+def test_transient_failures_are_retried(client, server):
+    server.fail_with = [503, 429]
+    client.send("t1", 1, element_id="q0")
+    summary = client.flush()
+    assert summary.changed == 1 and not summary.errors
+    assert len(server.requests) == 3                                 # 503, 429, then 200
+
+
+def test_fatal_errors_drop_the_batch_and_raise(client, server):
+    seen = []
+    client._batcher.on_error = lambda exc, pts: seen.append((type(exc).__name__, len(pts)))
+    server.fail_with = [401]
+    client.send("t1", 1, element_id="q0")
+    with pytest.raises(AuthError):
+        client.flush()
+    assert seen == [("AuthError", 1)] and client.pending == 0
+    server.fail_with = [422]
+    client.send("t1", 1, element_id="q0")
+    with pytest.raises(InvalidPayload):
+        client.flush()
+    server.fail_with = [404]
+    client.send("t1", 1, element_id="q0")
+    with pytest.raises(NotFound):
+        client.flush()
+
+
+def test_unavailable_after_retries_keeps_points_queued(client, server):
+    server.fail_with = [500, 500, 500, 500, 500]                       # more than max_retries (3)
+    client.send("t1", 1, element_id="q0")
+    summary = client.flush(timeout=0.5)
+    assert summary.errors and client.pending == 1
+
+
+def test_queue_full(server):
+    c = Client("http://dashboard.test", "tok", "abc", max_queue=2, start=False,
+               transport=httpx.MockTransport(server.handler))
+    c.send("a", 1)
+    c.send("b", 2)
+    with pytest.raises(QueueFull):
+        c._batcher.add(TelemetryPoint("c", 3), None, block=0.05)
+    c.close()
+
+
+def test_reads(client, server):
+    assert client.latest(elements=["q0"], parameters=["t1", "t2"])["count"] == 1
+    q = server.requests[-1]["query"]
+    assert q == {"element": "q0", "parameter": "t1,t2"}
+    client.history("t1", elements=["q0"], bucket="1h", agg="max", since=datetime(2026, 1, 1, tzinfo=timezone.utc))
+    q = server.requests[-1]["query"]
+    assert q["bucket"] == "1h" and q["agg"] == "max" and q["since"].startswith("2026-01-01")
+    assert client.parameters()["count"] == 0 and client.ping()["status"] == "ok"
+    assert server.requests[-2]["path"] == "/api/v1/telemetry/abc/parameters"
+
+
+def test_context_manager_flushes_on_exit(server):
+    with Client("http://dashboard.test", "tok", "abc", start=False, transport=httpx.MockTransport(server.handler)) as c:
+        c.send("t1", 1, element_id="q0")
+    assert len(server.posts()) == 1
+
+
+def test_from_env(monkeypatch, server):
+    monkeypatch.setenv("CAL_DASHBOARD_URL", "http://dashboard.test")
+    monkeypatch.setenv("CAL_DASHBOARD_TOKEN", "tok")
+    monkeypatch.setenv("CAL_DASHBOARD_QPU", "abc")
+    monkeypatch.setenv("CAL_DASHBOARD_EXPERIMENT", "exp-env")
+    c = Client.from_env(start=False, transport=httpx.MockTransport(server.handler))
+    assert c.qpu_id == "abc" and c.experiment_id == "exp-env"
+    c.close()
+    with pytest.raises(ValueError):
+        Client("", "tok", "abc")
