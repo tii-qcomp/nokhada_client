@@ -129,6 +129,10 @@ class Client:
             "parameter": parameter, "element": _csv(elements), "since": _iso(since), "until": _iso(until),
             "limit": limit, "bucket": bucket, "agg": agg if bucket else None, "order": order})
 
+    def topology(self) -> dict:
+        """The QPU's reference topology: ``{defined, source, revision, qubits, edges, feedlines}``."""
+        return self._http.get_json(f"{TELEMETRY}/{self.qpu_id}/topology")
+
     def parameters(self, *, all_qpus: bool = False) -> dict:
         path = f"{TELEMETRY}/parameters" if all_qpus else f"{TELEMETRY}/{self.qpu_id}/parameters"
         return self._http.get_json(path)

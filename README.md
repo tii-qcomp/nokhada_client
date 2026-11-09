@@ -41,6 +41,20 @@ c.history("t1", elements=["q0"], bucket="1h", agg="last")
 c.parameters()
 ```
 
+## Example: a synthetic calibration history
+
+[`examples/populate_synthetic.py`](examples/populate_synthetic.py) reads a QPU's reference
+topology and replays N days of daily calibration runs through this client: one experiment
+id per run, routines on realistic schedules (T1/T2 daily, RB every third day, CZ every
+other day), qubit and coupler parameters, a chip-level fridge temperature, and four
+labelled faults (a TLS dip, a T1 decline, an SSRO drop, a degraded coupler). It is the
+quickest way to see every dashboard view working on a QPU defined only in the console.
+
+```bash
+python examples/populate_synthetic.py --url https://dashboard:8765 --insecure \
+    --qpu <id> --token <write-capable token> --days 30 --seed 7
+```
+
 ## Connectors
 
 A `Connector` knows how to take a snapshot of a framework's calibration state
