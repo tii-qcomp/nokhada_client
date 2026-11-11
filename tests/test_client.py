@@ -124,3 +124,15 @@ def test_from_env(monkeypatch, server):
     c.close()
     with pytest.raises(ValueError):
         Client("", "tok", "abc")
+
+
+def test_send_t1_spectroscopy(client, server):
+    client.send_t1_spectroscopy("q3", [5.0e9, 5.1e9, 5.2e9], [4e-5, float("nan"), None], operating_f01_hz=5.1e9,
+                                method="flux")
+    client.flush()
+    pt = server.posts()[0]["points"][0]
+    assert pt["parameter_name"] == "t1_spectroscopy" and pt["element_id"] == "q3"
+    assert pt["value"] == {"frequency_hz": [5.0e9, 5.1e9, 5.2e9], "t1_s": [4e-5, None, None],
+                           "operating_f01_hz": 5.1e9, "method": "flux"}
+    with pytest.raises(ValueError, match="but t1_s has 1"):
+        client.send_t1_spectroscopy("q3", [5.0e9, 5.1e9], [4e-5])

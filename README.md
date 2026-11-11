@@ -47,13 +47,19 @@ c.parameters()
 topology and replays N days of daily calibration runs through this client: one experiment
 id per run, routines on realistic schedules (T1/T2 daily, RB every third day, CZ every
 other day), qubit and coupler parameters, a chip-level fridge temperature, and four
-labelled faults (a TLS dip, a T1 decline, an SSRO drop, a degraded coupler). It is the
-quickest way to see every dashboard view working on a QPU defined only in the console.
+labelled faults (a TLS dip, a T1 decline, an SSRO drop, a degraded coupler). It also sends
+T1-vs-frequency sweeps for the TLS scan: weekly for every qubit, and more often for a qubit
+whose T1 has collapsed. They show the TLS drifting onto its qubit and away again, and no dip
+behind the T1 decline. It is the quickest way to see every dashboard view working on a QPU
+defined only in the console.
 
 ```bash
 python examples/populate_synthetic.py --url https://dashboard:8765 --insecure \
     --qpu <id> --token <write-capable token> --days 30 --seed 7
 ```
+
+Add `--sweeps-only` with the same `--seed`, `--days` and `--end` to add the sweeps to a
+history stored by an earlier version of the script.
 
 ## Connectors
 

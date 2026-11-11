@@ -101,6 +101,30 @@ class Client:
         self.send_many(points)
         return len(points)
 
+    def send_t1_spectroscopy(self, element_id: str, frequency_hz: Iterable[float], t1_s: Iterable[Optional[float]], *,
+                             t1_err_s: Optional[Iterable[Optional[float]]] = None,
+                             operating_f01_hz: Optional[float] = None, method: Optional[str] = None,
+                             time_tag: Optional[datetime] = None) -> None:
+        """One qubit's T1-vs-frequency sweep (frequencies in Hz, T1 in seconds, None or NaN for a
+        point without a fit), stored as the ``t1_spectroscopy`` measurement record that the
+        dashboard's TLS scan analyses.  ``operating_f01_hz`` defaults to the qubit's f01 on the
+        dashboard; ``method`` is free text such as ``"flux"`` or ``"ac_stark"``."""
+        f = [float(x) for x in frequency_hz]
+        t = [None if v is None else float(v) for v in t1_s]
+        if len(f) != len(t):
+            raise ValueError(f"frequency_hz has {len(f)} points but t1_s has {len(t)}")
+        value: dict[str, Any] = {"frequency_hz": f, "t1_s": t}
+        if t1_err_s is not None:
+            e = [None if v is None else float(v) for v in t1_err_s]
+            if len(e) != len(f):
+                raise ValueError("t1_err_s must be as long as frequency_hz")
+            value["t1_err_s"] = e
+        if operating_f01_hz is not None:
+            value["operating_f01_hz"] = float(operating_f01_hz)
+        if method:
+            value["method"] = str(method)
+        self.send("t1_spectroscopy", value, element_id=element_id, time_tag=time_tag)
+
     def _post_batch(self, experiment_id: Optional[str], points: list[TelemetryPoint]) -> dict:
         payload: dict[str, Any] = {"qpu_id": self.qpu_id, "points": [p.to_json() for p in points]}
         if experiment_id:
