@@ -20,7 +20,7 @@ They tell the two T1 faults apart.  On the TLS qubit a defect drifts up in frequ
 the operating point for the three bad days and moves on, so the sweeps show it coming and
 leaving.  On the declining qubit the whole sweep sinks and no dip appears: not a TLS.
 
-Usage (a write-capable token from Settings > MCP access, scoped to the QPU):
+Usage (a write-capable token from Settings > API and MCP access, scoped to the QPU):
 
     python populate_synthetic.py --url https://dashboard:8765 --qpu <id> --token qpumcp_... [--insecure]
     python populate_synthetic.py ... --days 30 --seed 7 --end 2026-11-09T06:00:00Z

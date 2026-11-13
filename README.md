@@ -22,7 +22,7 @@ with Client("https://dashboard.example.org", TOKEN, qpu_id="06b7e69b", experimen
 print(summary.changed, summary.snapshots)
 ```
 
-`TOKEN` is a write-capable personal access token (Settings › MCP access, issued
+`TOKEN` is a write-capable personal access token (Settings › API and MCP access, issued
 by an administrator) or a dashboard login token of a user.  Values are queued
 and sent in batches (`batch_size`, `flush_interval`); `flush()` sends what is
 left and returns an `IngestSummary`.  Only changed values are stored by the
