@@ -6,8 +6,12 @@ with the time it was recorded, and ships connectors that turn a calibration
 framework's state into deltas.
 
 ```bash
-pip install cal-dashboard-client        # or, from the dashboard repo: pip install ./client
+pip install cal-dashboard-client        # or, from a checkout of this repository: pip install -e .
 ```
+
+This repository holds only the client. The dashboard itself (server, console, MCP servers) is the
+separate `cal_dashboard` project; the client talks to it over the REST API, so the two are
+installed, versioned and licensed independently.
 
 ## Push values
 
