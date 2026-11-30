@@ -15,6 +15,7 @@ from cal_dashboard_client.batch import Batcher
 from cal_dashboard_client.models import IngestSummary, TelemetryPoint, iter_points, points_from_dict, utcnow
 
 TELEMETRY = "/api/v1/telemetry"
+EXPERIMENTS = "/api/v1/experiments"
 
 
 def _iso(dt: Optional[datetime]) -> Optional[str]:
@@ -163,6 +164,31 @@ class Client:
 
     def ping(self) -> dict:
         return self._http.get_json("/health")
+
+    # ── experiment records (qpu_records) ─────────────────────────────────
+    def register_experiment(self, experiment_id: str, path: str, *, root: Optional[str] = None,
+                            summary: Optional[dict] = None) -> dict:
+        """Register an experiment record written under the dashboard's records root.
+
+        *path* is the record directory relative to that root (``<qpu>/<YYYYMMDD>/<id>-<slug>``);
+        the record's ``manifest.json`` must carry this id and this QPU.  Returns
+        ``{created, experiment_id, qpu_id, path}``; registering twice refreshes the entry."""
+        body: dict[str, Any] = {"qpu_id": self.qpu_id, "experiment_id": experiment_id, "location": {"path": path}}
+        if root:
+            body["location"]["root"] = root
+        if summary:
+            body["summary"] = summary
+        return self._http.post_json(f"{EXPERIMENTS}/", body)
+
+    def experiments(self, *, limit: int = 50, before: Optional[datetime] = None, status: Optional[str] = None,
+                    element: Optional[str] = None, parameter: Optional[str] = None, q: Optional[str] = None) -> dict:
+        """Registered experiment records of the QPU, newest first (``{qpu_id, count, experiments: [...]}``)."""
+        return self._http.get_json(f"{EXPERIMENTS}/{self.qpu_id}", {
+            "limit": limit, "before": _iso(before), "status": status, "element": element, "parameter": parameter, "q": q})
+
+    def experiment(self, experiment_id: str) -> dict:
+        """One record: ``{experiment_id, location, manifest, results, updates, files_url}``."""
+        return self._http.get_json(f"{EXPERIMENTS}/{self.qpu_id}/{experiment_id}")
 
     # ── lifecycle ────────────────────────────────────────────────────────
     def close(self, timeout: Optional[float] = 30.0) -> IngestSummary:

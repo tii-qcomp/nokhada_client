@@ -136,3 +136,17 @@ def test_send_t1_spectroscopy(client, server):
                            "operating_f01_hz": 5.1e9, "method": "flux"}
     with pytest.raises(ValueError, match="but t1_s has 1"):
         client.send_t1_spectroscopy("q3", [5.0e9, 5.1e9], [4e-5])
+
+
+def test_experiment_records(client, server):
+    r = client.register_experiment("20260601-120000-000-abc123", "abc/20260601/20260601-120000-000-abc123-t1",
+                                   root=r"\\nas\05_records", summary={"note": "x"})
+    assert r["created"] is True and r["path"] == "abc/20260601/20260601-120000-000-abc123-t1"
+    req = server.requests[-1]
+    assert req["path"] == "/api/v1/experiments/" and req["body"]["qpu_id"] == "abc"
+    assert req["body"]["location"] == {"path": "abc/20260601/20260601-120000-000-abc123-t1", "root": r"\\nas\05_records"}
+    assert req["body"]["summary"] == {"note": "x"} and req["auth"].startswith("Bearer ")
+    assert client.experiments(element="q0", limit=5)["count"] == 1
+    assert server.requests[-1]["query"] == {"limit": "5", "element": "q0"}
+    assert client.experiment("20260601-120000-000-abc123")["manifest"]["name"] == "T1"
+    assert server.requests[-1]["path"] == "/api/v1/experiments/abc/20260601-120000-000-abc123"
