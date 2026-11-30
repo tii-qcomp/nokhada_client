@@ -4,8 +4,8 @@ from __future__ import annotations
 
 from typing import Any, Callable, Mapping, Optional, Union
 
-from cal_dashboard_client.client import Client
-from cal_dashboard_client.models import IngestSummary, TelemetryPoint, clean_value, flatten
+from nokhada_client.client import Client
+from nokhada_client.models import IngestSummary, TelemetryPoint, clean_value, flatten
 
 State = dict[tuple[str, str], Any]            # (element_id, parameter_name) -> value
 

@@ -19,7 +19,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Iterable, Optional
 
-from cal_dashboard_client.connector import Connector, State
+from nokhada_client.connector import Connector, State
 
 
 def _component_names(device: Any, method: str) -> list[str]:

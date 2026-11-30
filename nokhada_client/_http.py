@@ -8,14 +8,14 @@ from typing import Any, Callable, Optional
 
 import httpx
 
-from cal_dashboard_client.errors import AuthError, InvalidPayload, NotFound, Unavailable
+from nokhada_client.errors import AuthError, InvalidPayload, NotFound, Unavailable
 
 RETRY_STATUSES = {429, 500, 502, 503, 504}
 
 
 class Http:
     def __init__(self, base_url: str, token: str, *, timeout: float = 10.0, verify=True, max_retries: int = 6,
-                 backoff_base: float = 0.5, backoff_max: float = 30.0, user_agent: str = "cal-dashboard-client",
+                 backoff_base: float = 0.5, backoff_max: float = 30.0, user_agent: str = "nokhada-client",
                  transport: Optional[httpx.BaseTransport] = None,
                  sleep: Callable[[float], None] = time.sleep) -> None:
         self.max_retries = max_retries

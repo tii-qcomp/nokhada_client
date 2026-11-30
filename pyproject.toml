@@ -3,9 +3,9 @@ requires      = ["setuptools>=64"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name        = "cal-dashboard-client"
+name        = "nokhada-client"
 version     = "0.1.0"
-description = "Python client for the cal_dashboard telemetry API: batched, delta-friendly calibration uploads"
+description = "Python client for the nokhada telemetry API: batched, delta-friendly calibration uploads"
 readme      = "README.md"
 requires-python = ">=3.9"
 dependencies = ["httpx>=0.27"]
@@ -14,7 +14,7 @@ dependencies = ["httpx>=0.27"]
 test = ["pytest>=8.0"]
 
 [tool.setuptools.packages.find]
-include = ["cal_dashboard_client*"]
+include = ["nokhada_client*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

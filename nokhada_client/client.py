@@ -9,10 +9,10 @@ import weakref
 from datetime import datetime
 from typing import Any, Callable, Iterable, Mapping, Optional
 
-from cal_dashboard_client._http import Http
-from cal_dashboard_client._version import __version__
-from cal_dashboard_client.batch import Batcher
-from cal_dashboard_client.models import IngestSummary, TelemetryPoint, iter_points, points_from_dict, utcnow
+from nokhada_client._http import Http
+from nokhada_client._version import __version__
+from nokhada_client.batch import Batcher
+from nokhada_client.models import IngestSummary, TelemetryPoint, iter_points, points_from_dict, utcnow
 
 TELEMETRY = "/api/v1/telemetry"
 EXPERIMENTS = "/api/v1/experiments"
@@ -47,7 +47,7 @@ class Client:
         if not base_url or not token or not qpu_id:
             raise ValueError("base_url, token and qpu_id are required")
         http_kwargs: dict[str, Any] = {"timeout": timeout, "verify": verify, "max_retries": max_retries,
-                                       "user_agent": f"cal-dashboard-client/{__version__}", "transport": transport}
+                                       "user_agent": f"nokhada-client/{__version__}", "transport": transport}
         if sleep is not None:
             http_kwargs["sleep"] = sleep
         self.base_url = base_url.rstrip("/")
@@ -65,10 +65,10 @@ class Client:
 
     @classmethod
     def from_env(cls, **kwargs) -> "Client":
-        """``CAL_DASHBOARD_URL``, ``CAL_DASHBOARD_TOKEN``, ``CAL_DASHBOARD_QPU`` and optional ``CAL_DASHBOARD_EXPERIMENT``."""
-        return cls(os.environ.get("CAL_DASHBOARD_URL", ""), os.environ.get("CAL_DASHBOARD_TOKEN", ""),
-                   os.environ.get("CAL_DASHBOARD_QPU", ""),
-                   experiment_id=kwargs.pop("experiment_id", os.environ.get("CAL_DASHBOARD_EXPERIMENT") or None),
+        """``NOKHADA_URL``, ``NOKHADA_TOKEN``, ``NOKHADA_QPU`` and optional ``NOKHADA_EXPERIMENT``."""
+        return cls(os.environ.get("NOKHADA_URL", ""), os.environ.get("NOKHADA_TOKEN", ""),
+                   os.environ.get("NOKHADA_QPU", ""),
+                   experiment_id=kwargs.pop("experiment_id", os.environ.get("NOKHADA_EXPERIMENT") or None),
                    **kwargs)
 
     # ── experiment ───────────────────────────────────────────────────────
@@ -165,7 +165,7 @@ class Client:
     def ping(self) -> dict:
         return self._http.get_json("/health")
 
-    # ── experiment records (qpu_records) ─────────────────────────────────
+    # ── experiment records (nokhada_records) ─────────────────────────────────
     def register_experiment(self, experiment_id: str, path: str, *, root: Optional[str] = None,
                             summary: Optional[dict] = None) -> dict:
         """Register an experiment record written under the dashboard's records root.

@@ -7,7 +7,7 @@ import json
 import httpx
 import pytest
 
-from cal_dashboard_client import Client
+from nokhada_client import Client
 
 
 class FakeServer:

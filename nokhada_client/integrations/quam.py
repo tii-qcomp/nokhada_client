@@ -22,8 +22,8 @@ from __future__ import annotations
 import threading
 from typing import Any, Optional
 
-from cal_dashboard_client.connector import Connector, State
-from cal_dashboard_client.models import TelemetryPoint, clean_value
+from nokhada_client.connector import Connector, State
+from nokhada_client.models import TelemetryPoint, clean_value
 
 _COLLECTIONS = {"qubits", "qubit_pairs", "couplers", "resonators", "elements"}
 _BASE_NAMES = ("QuamBase", "QuamComponent", "QuamRoot")

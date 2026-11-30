@@ -8,10 +8,10 @@ import time
 from collections import deque
 from typing import Callable, Deque, Optional
 
-from cal_dashboard_client.errors import AuthError, CalDashboardError, InvalidPayload, NotFound, QueueFull, Unavailable
-from cal_dashboard_client.models import IngestSummary, TelemetryPoint
+from nokhada_client.errors import AuthError, CalDashboardError, InvalidPayload, NotFound, QueueFull, Unavailable
+from nokhada_client.models import IngestSummary, TelemetryPoint
 
-logger = logging.getLogger("cal_dashboard_client")
+logger = logging.getLogger("nokhada_client")
 
 Sender = Callable[[Optional[str], list[TelemetryPoint]], dict]      # (experiment_id, points) -> server response
 
@@ -137,7 +137,7 @@ class Batcher:
     def start(self) -> None:
         if self._thread is None or not self._thread.is_alive():
             self._stop.clear()
-            self._thread = threading.Thread(target=self._loop, name="cal-dashboard-flusher", daemon=True)
+            self._thread = threading.Thread(target=self._loop, name="nokhada-flusher", daemon=True)
             self._thread.start()
 
     def stop(self) -> None:

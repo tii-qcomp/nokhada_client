@@ -23,8 +23,8 @@ from __future__ import annotations
 
 from typing import Any, Mapping
 
-from cal_dashboard_client.connector import Connector, State
-from cal_dashboard_client.models import flatten
+from nokhada_client.connector import Connector, State
+from nokhada_client.models import flatten
 
 _PAIR_SECTIONS = {"two_qubit", "pairs", "qubit_pairs", "couplers"}
 

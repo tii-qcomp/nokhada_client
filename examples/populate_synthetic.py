@@ -41,7 +41,7 @@ import sys
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from cal_dashboard_client import Client, TelemetryPoint
+from nokhada_client import Client, TelemetryPoint
 
 GHZ, MHZ, KHZ, US, NS = 1e9, 1e6, 1e3, 1e-6, 1e-9
 SWEEP = "t1_spectroscopy"
@@ -259,9 +259,9 @@ def run_points(day: int, days: int, start: datetime, qubits: dict, couplers: dic
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--url", default=os.environ.get("CAL_DASHBOARD_URL", "http://localhost:8765"))
-    ap.add_argument("--token", default=os.environ.get("CAL_DASHBOARD_TOKEN", ""))
-    ap.add_argument("--qpu", default=os.environ.get("CAL_DASHBOARD_QPU", ""))
+    ap.add_argument("--url", default=os.environ.get("NOKHADA_URL", "http://localhost:8765"))
+    ap.add_argument("--token", default=os.environ.get("NOKHADA_TOKEN", ""))
+    ap.add_argument("--qpu", default=os.environ.get("NOKHADA_QPU", ""))
     ap.add_argument("--days", type=int, default=30)
     ap.add_argument("--seed", type=int, default=7)
     ap.add_argument("--end", help="start of the last run (ISO time with zone); default: two hours ago")
@@ -270,7 +270,7 @@ def main(argv=None) -> int:
     ap.add_argument("--insecure", action="store_true", help="accept a self-signed TLS certificate")
     a = ap.parse_args(argv)
     if not a.token or not a.qpu:
-        ap.error("--token and --qpu are required (or CAL_DASHBOARD_TOKEN / CAL_DASHBOARD_QPU)")
+        ap.error("--token and --qpu are required (or NOKHADA_TOKEN / NOKHADA_QPU)")
 
     end = (datetime.fromisoformat(a.end.replace("Z", "+00:00")) if a.end
            else datetime.now(timezone.utc).replace(second=0, microsecond=0) - timedelta(hours=2))

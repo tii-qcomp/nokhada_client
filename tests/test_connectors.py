@@ -1,9 +1,9 @@
 """Connector base and the three reference adapters, exercised with small fakes."""
 
-from cal_dashboard_client import DictConnector
-from cal_dashboard_client.integrations.qibo import QiboConnector, element_id
-from cal_dashboard_client.integrations.quam import QuamConnector, parse_reference
-from cal_dashboard_client.integrations.quantify import QuantifyConnector
+from nokhada_client import DictConnector
+from nokhada_client.integrations.qibo import QiboConnector, element_id
+from nokhada_client.integrations.quam import QuamConnector, parse_reference
+from nokhada_client.integrations.quantify import QuantifyConnector
 
 
 def _sent(server):

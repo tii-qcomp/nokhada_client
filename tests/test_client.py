@@ -4,8 +4,8 @@ from datetime import datetime, timezone
 import httpx
 import pytest
 
-from cal_dashboard_client import AuthError, Client, InvalidPayload, NotFound, QueueFull, TelemetryPoint, Unavailable
-from cal_dashboard_client.models import clean_value, flatten, points_from_dict
+from nokhada_client import AuthError, Client, InvalidPayload, NotFound, QueueFull, TelemetryPoint, Unavailable
+from nokhada_client.models import clean_value, flatten, points_from_dict
 
 
 def test_send_batches_and_stamps_time(client, server):
@@ -115,10 +115,10 @@ def test_context_manager_flushes_on_exit(server):
 
 
 def test_from_env(monkeypatch, server):
-    monkeypatch.setenv("CAL_DASHBOARD_URL", "http://dashboard.test")
-    monkeypatch.setenv("CAL_DASHBOARD_TOKEN", "tok")
-    monkeypatch.setenv("CAL_DASHBOARD_QPU", "abc")
-    monkeypatch.setenv("CAL_DASHBOARD_EXPERIMENT", "exp-env")
+    monkeypatch.setenv("NOKHADA_URL", "http://dashboard.test")
+    monkeypatch.setenv("NOKHADA_TOKEN", "tok")
+    monkeypatch.setenv("NOKHADA_QPU", "abc")
+    monkeypatch.setenv("NOKHADA_EXPERIMENT", "exp-env")
     c = Client.from_env(start=False, transport=httpx.MockTransport(server.handler))
     assert c.qpu_id == "abc" and c.experiment_id == "exp-env"
     c.close()

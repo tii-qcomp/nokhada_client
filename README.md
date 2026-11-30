@@ -1,22 +1,22 @@
-# cal-dashboard-client
+# nokhada-client
 
-Python client for the cal_dashboard telemetry API (`/api/v1/telemetry`).
+Python client for the nokhada telemetry API (`/api/v1/telemetry`).
 It batches parameter updates, retries transient failures, stamps every value
 with the time it was recorded, and ships connectors that turn a calibration
 framework's state into deltas.
 
 ```bash
-pip install cal-dashboard-client        # or, from a checkout of this repository: pip install -e .
+pip install nokhada-client        # or, from a checkout of this repository: pip install -e .
 ```
 
 This repository holds only the client. The dashboard itself (server, console, MCP servers) is the
-separate `cal_dashboard` project; the client talks to it over the REST API, so the two are
+separate `nokhada` project; the client talks to it over the REST API, so the two are
 installed, versioned and licensed independently.
 
 ## Push values
 
 ```python
-from cal_dashboard_client import Client
+from nokhada_client import Client
 
 with Client("https://dashboard.example.org", TOKEN, qpu_id="06b7e69b", experiment_id=tuid) as c:
     c.send("t1", 4.2e-5, element_id="q0", confidence=0.9)     # 'T1', 't_1' and 'qoi.t1' are the same parameter
@@ -33,8 +33,8 @@ left and returns an `IngestSummary`.  Only changed values are stored by the
 server, so sending the whole parameter set after every routine is fine.
 
 Configuration can come from the environment: `Client.from_env()` reads
-`CAL_DASHBOARD_URL`, `CAL_DASHBOARD_TOKEN`, `CAL_DASHBOARD_QPU` and
-`CAL_DASHBOARD_EXPERIMENT`.
+`NOKHADA_URL`, `NOKHADA_TOKEN`, `NOKHADA_QPU` and
+`NOKHADA_EXPERIMENT`.
 
 ## Read values
 
@@ -72,7 +72,7 @@ as `{(element, parameter): value}`; entering it as a context manager records a
 baseline and leaving it sends only what changed:
 
 ```python
-from cal_dashboard_client.integrations.quantify import QuantifyConnector
+from nokhada_client.integrations.quantify import QuantifyConnector
 
 with QuantifyConnector(client, quantum_device, measurement_control=mc):
     run_calibration()          # every parameter set is streamed; the rest is diffed at exit
