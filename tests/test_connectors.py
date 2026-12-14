@@ -56,11 +56,24 @@ class _Element:
         self.submodules = {k: _Module(**v) for k, v in subs.items()}
 
 
+class _CrEdge:
+    """Like scqt_tools' CrossResonanceEdge: direct pulse parameters, named through ``telemetry_parameters``."""
+
+    def __init__(self):
+        self.parameters = {"amplitude": _Param(0.2), "_cnot_control_phase": _Param(0.1), "name": _Param("q1_q0")}
+        self.submodules = {"qoi": _Module(zx_rate=1.5e6)}
+
+    def telemetry_parameters(self):
+        yield "cnot.amplitude", self.parameters["amplitude"]
+        yield "qoi.zx_rate", self.submodules["qoi"].parameters["zx_rate"]
+
+
 class _Device:
     def __init__(self):
         self._els = {"q0": _Element(clock_freqs={"f01": 5.0e9}, rxy={"amp180": 0.3}),
                      "q1": _Element(clock_freqs={"f01": 5.1e9}, rxy={"amp180": 0.25})}
-        self._edges = {"q0_q1": _Element(cz={"amp": 0.5})}
+        self._edges = {"q0_q1": _Element(cz={"amp": 0.5}), "q1_q0": _CrEdge()}
+        self._edges["q0_q1"].parameters["_private"] = _Param(7)
 
     def elements(self):
         return list(self._els)
@@ -97,6 +110,21 @@ def test_quantify_connector_snapshot_hooks_and_tuid(client, server):
     assert conn._originals == []                                             # hooks removed on exit
     dev.get_element("q0").submodules["rxy"].parameters["amp180"].set(0.4)
     assert len(server.posts()) == 2                                          # no longer streamed
+
+
+def test_quantify_connector_component_names_its_own_parameters(client, server):
+    dev = _Device()
+    with QuantifyConnector(client, dev, measurement_control=_MC()) as conn:
+        snap = conn.snapshot()
+        assert snap[("q1_q0", "cnot.amplitude")] == 0.2 and snap[("q1_q0", "qoi.zx_rate")] == 1.5e6
+        assert not [k for k in snap if k[1].startswith("_") or "_cnot_control_phase" in k[1]]
+        assert ("q1_q0", "amplitude") not in snap and ("q0_q1", "_private") not in snap
+        dev.get_edge("q1_q0").parameters["amplitude"].set(0.25)             # hooked under the component's name
+        conn.client.flush()
+        assert _sent(server) == {("q1_q0", "cnot.amplitude"): 0.25}
+        dev.get_edge("q0_q1").parameters["_private"].set(8)                  # private: not hooked
+        conn.client.flush()
+        assert len(server.posts()) == 1
 
 
 # ── Qibo ─────────────────────────────────────────────────────────────────────

@@ -10,7 +10,14 @@ calibration lives in QCoDeS submodules (``clock_freqs``, ``rxy``, ``measure``,
 * ``hooks=True``: wraps each parameter's ``set`` so an update made during a
   calibration routine is streamed immediately (``uninstall()`` restores them);
 * ``experiment_id``: the MeasurementControl's current dataset TUID when one can
-  be found, else ``quantify_core.data.handling.get_latest_tuid()``.
+  be found, else ``quantify_core.data.handling.get_latest_tuid()``;
+* ``telemetry_parameters()``: a component (element or edge) that defines this
+  method names its own parameters.  It returns ``("<name>", parameter)`` pairs
+  and replaces the default walk for that component.  scqt_tools'
+  ``CrossResonanceEdge`` uses it to report its direct pulse parameters as
+  ``cnot.<name>``, the way its YAML export and the dashboard dictionary name
+  them.  Without it, direct parameters are unprefixed and private ones
+  (leading underscore) are skipped.
 
 Everything is duck-typed, so the connector also works with light stand-ins.
 """
@@ -49,9 +56,17 @@ def _cached(param: Any) -> Any:
 
 
 def _parameters(component: Any) -> Iterable[tuple[str, Any]]:
-    """``("<submodule>.<param>", parameter)`` for every parameter of a component (direct ones unprefixed)."""
+    """``("<submodule>.<param>", parameter)`` for every parameter of a component (direct ones unprefixed).
+
+    A component with a ``telemetry_parameters()`` method names its own parameters instead.
+    """
+    own = getattr(component, "telemetry_parameters", None)
+    if callable(own):
+        for pname, param in own():
+            yield str(pname), param
+        return
     for pname, param in (getattr(component, "parameters", None) or {}).items():
-        if pname == "IDN":
+        if pname == "IDN" or str(pname).startswith("_"):
             continue
         yield str(pname), param
     for sname, sub in (getattr(component, "submodules", None) or {}).items():

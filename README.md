@@ -81,7 +81,10 @@ with QuantifyConnector(client, quantum_device, measurement_control=mc):
 * `QuantifyConnector` – quantify-scheduler `QuantumDevice`: reads element and
   edge QCoDeS parameters from their caches, optionally hooks `set()` so every
   update is streamed as it happens, and uses the MeasurementControl TUID as
-  `experiment_id`.
+  `experiment_id`. A component that defines `telemetry_parameters()` (yielding
+  `(name, parameter)` pairs) names its own parameters, which is how scqt_tools'
+  `CrossResonanceEdge` reports its pulse as `cnot.<name>`; private parameters
+  (leading underscore) are skipped otherwise.
 * `QiboConnector` – qibolab `Platform`: diffs `platform.parameters` (0.2) or the
   qubits' characterization (0.1) before and after a qibocal routine.
 * `QuamConnector` – QUAM machines: records attribute writes on components in a
