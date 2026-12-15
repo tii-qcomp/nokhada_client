@@ -1,7 +1,7 @@
 """Exceptions raised by the client."""
 
 
-class CalDashboardError(Exception):
+class NokhadaError(Exception):
     """Base class."""
 
     def __init__(self, message: str, status: int = 0, detail=None) -> None:
@@ -10,21 +10,21 @@ class CalDashboardError(Exception):
         self.detail = detail
 
 
-class AuthError(CalDashboardError):
+class AuthError(NokhadaError):
     """401 / 403: the token is missing, invalid, revoked or lacks the right (write scope, QPU)."""
 
 
-class NotFound(CalDashboardError):
+class NotFound(NokhadaError):
     """404: unknown QPU (or a QPU this token may not see)."""
 
 
-class InvalidPayload(CalDashboardError):
+class InvalidPayload(NokhadaError):
     """400 / 422: the server rejected the request body or a parameter."""
 
 
-class Unavailable(CalDashboardError):
+class Unavailable(NokhadaError):
     """The server could not be reached, or kept answering 5xx / 429, after every retry."""
 
 
-class QueueFull(CalDashboardError):
+class QueueFull(NokhadaError):
     """The local send queue is full and did not drain in time."""

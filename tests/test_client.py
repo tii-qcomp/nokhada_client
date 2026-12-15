@@ -118,12 +118,44 @@ def test_from_env(monkeypatch, server):
     monkeypatch.setenv("NOKHADA_URL", "http://dashboard.test")
     monkeypatch.setenv("NOKHADA_TOKEN", "tok")
     monkeypatch.setenv("NOKHADA_QPU", "abc")
-    monkeypatch.setenv("NOKHADA_EXPERIMENT", "exp-env")
+    monkeypatch.delenv("NOKHADA_EXPERIMENT", raising=False)                  # no longer read
     c = Client.from_env(start=False, transport=httpx.MockTransport(server.handler))
-    assert c.qpu_id == "abc" and c.experiment_id == "exp-env"
+    assert c.qpu_id == "abc" and c.experiment_id is None
+    c.close()
+    c = Client.from_env(experiment_id="exp-arg", start=False, transport=httpx.MockTransport(server.handler))
+    assert c.experiment_id == "exp-arg"
     c.close()
     with pytest.raises(ValueError):
         Client("", "tok", "abc")
+
+
+def test_env_token_file_and_verify(monkeypatch, tmp_path, server):
+    from nokhada_client import env
+
+    monkeypatch.setenv("NOKHADA_URL", "http://dashboard.test")
+    monkeypatch.setenv("NOKHADA_QPU", "abc")
+    monkeypatch.delenv("NOKHADA_TOKEN", raising=False)
+    monkeypatch.delenv("NOKHADA_TOKEN_FILE", raising=False)
+    monkeypatch.setattr(env, "TOKEN_FILES", (str(tmp_path / "missing"),))
+    assert env.token() is None and not env.configured()
+    token_file = tmp_path / "token"
+    token_file.write_text("qpumcp_from_file\nignored\n")
+    monkeypatch.setenv("NOKHADA_TOKEN_FILE", str(token_file))
+    assert env.token() == "qpumcp_from_file" and env.token_from_file()[1] == str(token_file) and env.configured()
+    monkeypatch.delenv("NOKHADA_TOKEN_FILE")
+    monkeypatch.setattr(env, "TOKEN_FILES", (str(token_file),))
+    assert env.token() == "qpumcp_from_file"
+    monkeypatch.setenv("NOKHADA_TOKEN", "qpumcp_from_env")                  # the variable wins
+    assert env.token() == "qpumcp_from_env"
+    assert env.verify() is True
+    monkeypatch.setenv("NOKHADA_VERIFY", "0")
+    assert env.verify() is False
+    c = Client.from_env(start=False, transport=httpx.MockTransport(server.handler))
+    assert c._http._client._transport is not None                            # built; verify went to httpx
+    c.close()
+    c = Client.from_env(qpu_id="other", start=False, transport=httpx.MockTransport(server.handler))
+    assert c.qpu_id == "other"
+    c.close()
 
 
 def test_send_t1_spectroscopy(client, server):

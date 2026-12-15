@@ -33,8 +33,13 @@ left and returns an `IngestSummary`.  Only changed values are stored by the
 server, so sending the whole parameter set after every routine is fine.
 
 Configuration can come from the environment: `Client.from_env()` reads
-`NOKHADA_URL`, `NOKHADA_TOKEN`, `NOKHADA_QPU` and
-`NOKHADA_EXPERIMENT`.
+`NOKHADA_URL`, `NOKHADA_TOKEN`, `NOKHADA_QPU` and `NOKHADA_VERIFY` (`0` for a self-signed
+server). The experiment id is never taken from the environment: pass `experiment_id=`, call
+`set_experiment()`, or let a connector tag the values; otherwise they carry none. When `NOKHADA_TOKEN` is unset the token is read from the
+file `NOKHADA_TOKEN_FILE` names, else from `~/.config/nokhada/token` or `~/.nokhada_token`
+(the per-user token on a shared JupyterHub). These names and their precedence are defined
+once in `nokhada_client.env` and shared by every Nokhada package (`nokhada_records`,
+`scqt_tools`, the lab init scripts).
 
 ## Read values
 

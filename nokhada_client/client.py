@@ -3,12 +3,12 @@
 from __future__ import annotations
 
 import atexit
-import os
 import threading
 import weakref
 from datetime import datetime
 from typing import Any, Callable, Iterable, Mapping, Optional
 
+from nokhada_client import env
 from nokhada_client._http import Http
 from nokhada_client._version import __version__
 from nokhada_client.batch import Batcher
@@ -65,11 +65,15 @@ class Client:
 
     @classmethod
     def from_env(cls, **kwargs) -> "Client":
-        """``NOKHADA_URL``, ``NOKHADA_TOKEN``, ``NOKHADA_QPU`` and optional ``NOKHADA_EXPERIMENT``."""
-        return cls(os.environ.get("NOKHADA_URL", ""), os.environ.get("NOKHADA_TOKEN", ""),
-                   os.environ.get("NOKHADA_QPU", ""),
-                   experiment_id=kwargs.pop("experiment_id", os.environ.get("NOKHADA_EXPERIMENT") or None),
-                   **kwargs)
+        """A client from the ``NOKHADA_*`` variables (see :mod:`nokhada_client.env`).
+
+        ``NOKHADA_URL``, ``NOKHADA_TOKEN`` (or the user's token file), ``NOKHADA_QPU`` and
+        ``NOKHADA_VERIFY``; ``kwargs`` override them and go to the constructor (``qpu_id=``
+        names the QPU explicitly, ``experiment_id=`` tags the values; without it the values
+        carry no experiment unless a connector or ``set_experiment`` supplies one).
+        """
+        return cls(env.url() or "", env.token() or "", kwargs.pop("qpu_id", None) or env.qpu() or "",
+                   verify=kwargs.pop("verify", env.verify()), **kwargs)
 
     # ── experiment ───────────────────────────────────────────────────────
     @property

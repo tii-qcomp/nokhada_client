@@ -8,7 +8,7 @@ import time
 from collections import deque
 from typing import Callable, Deque, Optional
 
-from nokhada_client.errors import AuthError, CalDashboardError, InvalidPayload, NotFound, QueueFull, Unavailable
+from nokhada_client.errors import AuthError, NokhadaError, InvalidPayload, NotFound, QueueFull, Unavailable
 from nokhada_client.models import IngestSummary, TelemetryPoint
 
 logger = logging.getLogger("nokhada_client")
@@ -43,7 +43,7 @@ class Batcher:
         self._send_lock = threading.Lock()
         self._stop = threading.Event()
         self._thread: Optional[threading.Thread] = None
-        self.last_error: Optional[CalDashboardError] = None
+        self.last_error: Optional[NokhadaError] = None
         self.dropped = 0
 
     # ── queue ────────────────────────────────────────────────────────────
