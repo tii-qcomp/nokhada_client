@@ -23,10 +23,13 @@ class Http:
         self.backoff_max = backoff_max
         self._sleep = sleep
         self.attempts = 0                                   # total HTTP attempts (tests / diagnostics)
+        options: dict = {}
+        if hasattr(httpx, "Limits"):   # Juice OS sets up a pre-release of httpx that removes Limits entirely                     # removed in the httpx 1.0 pre-releases
+            options["limits"] = httpx.Limits(max_connections=4, max_keepalive_connections=2)
         self._client = httpx.Client(
             base_url=base_url.rstrip("/"), timeout=timeout, verify=verify, transport=transport,
             headers={"Authorization": f"Bearer {token}", "User-Agent": user_agent, "Accept": "application/json"},
-            limits=httpx.Limits(max_connections=4, max_keepalive_connections=2),
+            **options,
         )
 
     def close(self) -> None:
