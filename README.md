@@ -140,7 +140,7 @@ match (`check_version=False` turns the check off).
 
 | nokhada-client | nokhada (dashboard) | API version |
 |---|---|---|
-| 0.2.x | 1.1.x | 1 |
+| 0.2.x | 0.2.x | 1 |
 
 ## Example: a synthetic calibration history
 
