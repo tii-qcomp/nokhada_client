@@ -297,7 +297,7 @@ def main(argv=None) -> int:
             total += s.points
             changed += s.changed
             print(f"  {start:%Y-%m-%d %H:%M} {client.experiment_id}: {s.points:4d} points, {s.changed:4d} changed"
-                  f" -> {', '.join(s.snapshots)}")
+                  f" -> {', '.join(s.updates)}")
     print(f"done: {total} points sent, {changed} values stored as changes")
     print("faults: TLS dip on {tls} (mid-history, recovered); T1 decline on {drift} (last 10 days, alarm now); "
           "SSRO drop on {readout} (last 3 days); CZ degradation on {coupler} (last 4 days)".format(**faults))

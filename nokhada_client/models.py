@@ -102,7 +102,7 @@ class IngestSummary:
     points: int = 0
     changed: int = 0
     unchanged: int = 0
-    snapshots: list[str] = field(default_factory=list)
+    updates: list[str] = field(default_factory=list)          # ids of the server-side updates the batches joined
     new_parameters: list[str] = field(default_factory=list)
     elements_created: list[str] = field(default_factory=list)
     errors: list[str] = field(default_factory=list)
@@ -112,9 +112,9 @@ class IngestSummary:
         self.points += int(response.get("accepted", 0))
         self.changed += int(response.get("changed", 0))
         self.unchanged += int(response.get("unchanged", 0))
-        snap = response.get("snapshot")
-        if snap and snap not in self.snapshots:
-            self.snapshots.append(snap)
+        update = response.get("update")
+        if update and update not in self.updates:
+            self.updates.append(update)
         for key, target in (("new_parameters", self.new_parameters), ("elements_created", self.elements_created)):
             for item in response.get(key) or []:
                 if item not in target:
@@ -125,9 +125,9 @@ class IngestSummary:
         self.points += other.points
         self.changed += other.changed
         self.unchanged += other.unchanged
-        for s in other.snapshots:
-            if s not in self.snapshots:
-                self.snapshots.append(s)
+        for s in other.updates:
+            if s not in self.updates:
+                self.updates.append(s)
         for p in other.new_parameters:
             if p not in self.new_parameters:
                 self.new_parameters.append(p)

@@ -18,3 +18,17 @@ jobs:
           cache: pip
       - run: python -m pip install --upgrade pip && pip install -e ".[test]"
       - run: python -m pytest -q
+
+  qiskit:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        qiskit: ["qiskit==1.2.*", "qiskit"]      # the oldest supported release and the newest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install --upgrade pip && pip install -e ".[test]" "${{ matrix.qiskit }}"
+      - run: python -m pytest -q tests/test_qiskit_backend.py
