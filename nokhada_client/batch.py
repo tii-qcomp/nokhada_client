@@ -8,7 +8,10 @@ import time
 from collections import deque
 from typing import Callable, Deque, Optional
 
-from nokhada_client.errors import AuthError, NokhadaError, InvalidPayload, NotFound, QueueFull, Unavailable
+from nokhada_client.errors import (AuthError, IncompatibleServer, InvalidPayload, NokhadaError, NotFound,
+                                   QueueFull, Unavailable)
+
+FATAL = (AuthError, NotFound, InvalidPayload, IncompatibleServer)
 from nokhada_client.models import IngestSummary, TelemetryPoint
 
 logger = logging.getLogger("nokhada_client")
@@ -90,7 +93,7 @@ class Batcher:
                 self._requeue([it for it in remaining])
                 logger.warning("telemetry batch deferred: %s", exc)
                 return False
-            except (AuthError, NotFound, InvalidPayload) as exc:
+            except FATAL as exc:
                 self.last_error = exc
                 self.dropped += len(points)
                 summary.errors.append(str(exc))
@@ -116,7 +119,7 @@ class Batcher:
                     if deadline is not None and time.monotonic() + self.pause_after_failure > deadline:
                         break
                     time.sleep(min(self.pause_after_failure, 0.5))
-        if raise_errors and isinstance(self.last_error, (AuthError, NotFound, InvalidPayload)):
+        if raise_errors and isinstance(self.last_error, FATAL):
             raise self.last_error
         return summary
 

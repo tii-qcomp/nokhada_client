@@ -10,7 +10,7 @@ calibration lives in QCoDeS submodules (``clock_freqs``, ``rxy``, ``measure``,
 * ``hooks=True``: wraps each parameter's ``set`` so an update made during a
   calibration routine is streamed immediately (``uninstall()`` restores them);
 * ``experiment_id``: the MeasurementControl's current dataset TUID when one can
-  be found, else ``quantify_core.data.handling.get_latest_tuid()``;
+  be found, else ``quantify.data.handling.get_latest_tuid()``;
 * ``telemetry_parameters()``: a component (element or edge) that defines this
   method names its own parameters.  It returns ``("<name>", parameter)`` pairs
   and replaces the default walk for that component.  scqt_tools'
@@ -97,7 +97,7 @@ class QuantifyConnector(Connector):
             if tuid:
                 return str(tuid)
         try:
-            from quantify_core.data.handling import get_latest_tuid  # type: ignore  # noqa: PLC0415
+            from quantify.data.handling import get_latest_tuid  # type: ignore  # noqa: PLC0415
             return str(get_latest_tuid())
         except Exception:
             return None

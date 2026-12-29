@@ -23,7 +23,7 @@ with Client("https://dashboard.example.org", TOKEN, qpu_id="06b7e69b", experimen
     c.send("qoi.t2", 3.1e-5, element_id="q1")
     c.send_dict({"q0": {"clock_freqs": {"f01": 5.02e9}}})      # nested dicts flatten to dotted names
     summary = c.flush()                                        # also happens when the block exits
-print(summary.changed, summary.snapshots)
+print(summary.changed, summary.updates)
 ```
 
 `TOKEN` is a write-capable personal access token (Settings › API and MCP access, issued
@@ -49,6 +49,98 @@ c.latest(nested=True)["elements"]["q0"]["qoi"]["t1"]
 c.history("t1", elements=["q0"], bucket="1h", agg="last")
 c.parameters()
 ```
+
+## Compile for a QPU (Qiskit)
+
+```python
+import nokhada_client
+from qiskit import QuantumCircuit
+from qiskit.transpiler import generate_preset_pass_manager
+
+backend = nokhada_client.backend("qpu186", stack="qiskit")
+pm = generate_preset_pass_manager(backend=backend, optimization_level=2)
+
+circuit = QuantumCircuit(2)
+circuit.h(0)
+circuit.cx(0, 1)
+isa_circuit = pm.run(circuit)
+```
+
+`backend()` reads the QPU's transpiler target from the dashboard and returns a Qiskit
+`BackendV2`: native gates `rz`, `sx`, `x`, `cz` (or a directional `cx` on cross-resonance
+pairs), `measure` and `reset`, each with its duration and error per qubit or pair, plus T1, T2
+and frequency per qubit. Install with `pip install "nokhada-client[qiskit]"` (Qiskit 1.2 or
+later). The token needs access level `target` or above.
+
+- `snapshot=None` uses the newest calibration; pass a snapshot name, or a `datetime` for the
+  state at that time. `qubits=["q0", "q1"]` limits the target to some qubits.
+- `backend.snapshot`, `backend.snapshot_time` and `backend.status_code` say what the target was
+  built from; `backend.qubit_index` and `backend.element_of(i)` map Qiskit qubit numbers to
+  dashboard ids (`"q3"`).
+- An archived QPU raises `ArchivedQPU`. A stale, uncalibrated, unmaintained, in-maintenance or
+  faulty one still builds, with a `StatusWarning`.
+- The backend is for compilation only: `backend.run()` raises `NotImplementedError`.
+- `nokhada_client.backends()` lists the QPUs the token can read, with their status code.
+
+The connection comes from `NOKHADA_URL` and `NOKHADA_TOKEN`, or pass `url=` and `token=`, or
+`client=` to reuse a `Client`.
+
+## Calibration status and the lab monitor
+
+The dashboard keeps one status code per QPU (valid, stale, in progress, required, not
+maintained, archived, maintenance, fault). A calibration framework tells it when a run starts
+and how it ended:
+
+```python
+c.calibration_started()            # status shows "in progress" (0x04)
+run_calibration(); c.flush()
+c.calibration_finished(ok=True)    # ok=False marks the calibration as required (0x08)
+c.status()["status_hex"]           # '0x01'
+```
+
+The **lab monitor** is a small service for the lab network. It reports a heartbeat and the state
+of the electronics (`ok`, `warning`, `fault`) for every QPU the lab serves. It only makes outbound
+requests, so the dashboard needs no access to the lab. An instrument in fault, or a monitor that
+misses three intervals, sets the fault bit (0x80).
+
+```toml
+# monitor.toml
+name = "lab-b12"
+interval = 60
+qpus = ["06b7e69b", "1c22a0f4"]         # URL and token come from NOKHADA_URL / NOKHADA_TOKEN
+
+[[check]]
+type = "tcp"                            # built in: is host:port reachable?
+name = "AWG-1"
+kind = "awg"
+host = "10.0.0.5"
+port = 5025
+
+[[check]]
+call = "mylab.checks:fridge"            # your own function, returns Instrument objects
+args = { address = "10.0.0.9" }
+qpus = ["06b7e69b"]                     # optional: only for these QPUs
+```
+
+```bash
+python -m nokhada_client.monitor --config monitor.toml          # add --once for a single report
+```
+
+A check is any callable that returns one `nokhada_client.monitor.Instrument(name, state, kind,
+message)`, a list of them, or `None`. A check that raises is reported as a warning, so the
+heartbeat never stops because of it. The same can be embedded in a program with
+`LabMonitor(clients, checks, name=..., interval=...).start()`. The token needs write access to
+each QPU. The monitor never changes anything in the lab.
+
+## Compatibility
+
+The client and the dashboard are released together but have separate version numbers. On its
+first request the client reads `GET /health` and raises `IncompatibleServer` when the two do not
+match (`check_version=False` turns the check off).
+
+| nokhada-client | nokhada (dashboard) | API version |
+|---|---|---|
+| 0.2.x | 1.1.x | 1 |
 
 ## Example: a synthetic calibration history
 

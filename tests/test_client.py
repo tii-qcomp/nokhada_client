@@ -4,7 +4,8 @@ from datetime import datetime, timezone
 import httpx
 import pytest
 
-from nokhada_client import AuthError, Client, InvalidPayload, NotFound, QueueFull, TelemetryPoint, Unavailable
+from nokhada_client import (AuthError, Client, IncompatibleServer, InvalidPayload, NotFound, QueueFull,
+                            TelemetryPoint, Unavailable)
 from nokhada_client.models import clean_value, flatten, points_from_dict
 
 
@@ -22,7 +23,7 @@ def test_send_batches_and_stamps_time(client, server):
     assert "element_id" not in posts[1]["points"][0]
     assert posts[0]["qpu_id"] == "abc" and "experiment_id" not in posts[0]
     assert server.requests[0]["auth"].startswith("Bearer qpumcp_")
-    assert summary.batches == 2 and summary.points == 3 and summary.changed == 3 and summary.snapshots == [server.snapshot]
+    assert summary.batches == 2 and summary.points == 3 and summary.changed == 3 and summary.updates == [server.update]
     assert client.pending == 0
 
 
@@ -59,7 +60,7 @@ def test_transient_failures_are_retried(client, server):
     client.send("t1", 1, element_id="q0")
     summary = client.flush()
     assert summary.changed == 1 and not summary.errors
-    assert len(server.requests) == 3                                 # 503, 429, then 200
+    assert len(_telemetry_posts(server)) == 3                        # 503, 429, then 200
 
 
 def test_fatal_errors_drop_the_batch_and_raise(client, server):
@@ -182,3 +183,41 @@ def test_experiment_records(client, server):
     assert server.requests[-1]["query"] == {"limit": "5", "element": "q0"}
     assert client.experiment("20260601-120000-000-abc123")["manifest"]["name"] == "T1"
     assert server.requests[-1]["path"] == "/api/v1/experiments/abc/20260601-120000-000-abc123"
+
+
+def _telemetry_posts(server):
+    return [r for r in server.requests if r["method"] == "POST"]
+
+
+def test_version_check_runs_once_and_passes(client, server):
+    client.send("t1", 1, element_id="q0")
+    client.flush()
+    client.latest()
+    assert [r["path"] for r in server.requests].count("/health") == 1
+
+
+def test_older_server_is_refused_before_anything_is_sent(client, server):
+    server.health = {"status": "ok", "version": "0.1.3", "storage": "db"}          # no api_version
+    client.send("t1", 1, element_id="q0")
+    with pytest.raises(IncompatibleServer, match="upgrade the dashboard"):
+        client.flush()
+    assert not _telemetry_posts(server)
+    with pytest.raises(IncompatibleServer):
+        client.latest()
+    assert [r["path"] for r in server.requests].count("/health") == 1              # the verdict is cached
+
+
+def test_newer_api_and_min_client_are_refused(client, server):
+    server.health = {"status": "ok", "version": "9.0.0", "api_version": 2, "min_client": "0.2.0"}
+    with pytest.raises(IncompatibleServer, match="upgrade nokhada-client"):
+        client.topology()
+
+
+def test_min_client_is_enforced(server):
+    import httpx
+    from nokhada_client import Client
+    server.health = {"status": "ok", "version": "1.0.0", "api_version": 1, "min_client": "99.0.0"}
+    c = Client("http://dashboard.test", "tok", "abc", start=False, transport=httpx.MockTransport(server.handler))
+    with pytest.raises(IncompatibleServer, match=">= 99.0.0"):
+        c.topology()
+    c.close()

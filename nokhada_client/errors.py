@@ -26,5 +26,9 @@ class Unavailable(NokhadaError):
     """The server could not be reached, or kept answering 5xx / 429, after every retry."""
 
 
+class IncompatibleServer(NokhadaError):
+    """The dashboard and this client speak different API versions: upgrade the older of the two."""
+
+
 class QueueFull(NokhadaError):
     """The local send queue is full and did not drain in time."""
