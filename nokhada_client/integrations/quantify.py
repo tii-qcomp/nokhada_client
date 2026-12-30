@@ -136,8 +136,10 @@ class QuantifyConnector(Connector):
                 original = param.set
                 connector = self
 
-                def hooked(value, _orig=original, _element=element, _name=pname):
-                    result = _orig(value)
+                def hooked(*args, _orig=original, _element=element, _name=pname, **kwargs):
+                    # forward everything: scqt parameters take extra keywords, e.g. ``param(value, tuid=...)``
+                    result = _orig(*args, **kwargs)
+                    value = args[0] if args else kwargs.get("value")
                     exp = connector.current_experiment()
                     if exp is not None:
                         connector.client.set_experiment(exp)
